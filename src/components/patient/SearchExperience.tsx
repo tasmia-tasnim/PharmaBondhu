@@ -230,16 +230,11 @@ export const SearchExperience: React.FC<SearchExperienceProps> = ({
             </section>
           )}
 
-          {/* Featured Verified Pharmacies (like Featured on foodpanda) */}
+          {/* Featured Verified Pharmacies */}
           <section className="space-y-2.5">
-            <div>
-              <h3 className="text-lg font-extrabold text-slate-900">
-                {lang === 'bn' ? 'কাছের যাচাইকৃত ফার্মেসি' : 'Nearby on PharmaBondhu'}
-              </h3>
-              <p className="text-xs font-semibold text-slate-500">
-                {lang === 'bn' ? 'দূরত্ব অনুযায়ী কাছ থেকে দূরে' : 'Ordered nearest to farthest'}
-              </p>
-            </div>
+            <h3 className="text-lg font-extrabold text-slate-900">
+              {lang === 'bn' ? 'কাছের ফার্মেসি' : 'Nearby Pharmacies'}
+            </h3>
             <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
               {sortedPharmacies.map((ph, idx) => (
                 <button
