@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   Languages,
-  LogOut,
   Wifi,
   WifiOff,
   Store,
@@ -17,7 +16,6 @@ interface AppHeaderProps {
   onToggleOffline: () => void;
   user: UserAccount | null;
   subtitle?: string;
-  onLogout?: () => void;
 }
 
 export const AppHeader: React.FC<AppHeaderProps> = ({
@@ -27,7 +25,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onToggleOffline,
   user,
   subtitle,
-  onLogout,
 }) => {
   const isOwner = user?.role === 'owner';
 
@@ -103,18 +100,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             <Languages className="w-4 h-4 text-teal-700 shrink-0" />
             <span>{lang === 'bn' ? 'EN' : 'বাংলা'}</span>
           </button>
-
-          {user && isOwner && onLogout && (
-            <button
-              type="button"
-              onClick={onLogout}
-              title={t('logout', lang)}
-              aria-label={t('logout', lang)}
-              className="min-h-[40px] min-w-[40px] rounded-xl bg-white/10 border border-white/20 flex items-center justify-center hover:bg-white/20 active:scale-95 transition"
-            >
-              <LogOut className="w-4 h-4 text-white" />
-            </button>
-          )}
         </div>
       </div>
 

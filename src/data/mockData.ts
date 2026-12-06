@@ -866,3 +866,22 @@ export const INITIAL_SAVED_ADDRESSES: SavedAddress[] = [
     isDefault: false,
   },
 ];
+
+export const INITIAL_OWNER_ADDRESSES: SavedAddress[] = [
+  {
+    id: 'own-addr-1',
+    label: { en: 'Main Pharmacy', bn: 'প্রধান ফার্মেসি' },
+    addressLine: 'Shop 12, Ground Floor, Road 16, Dhanmondi 27',
+    area: 'Dhanmondi 27, Dhaka',
+    note: 'Open 24 Hours • Beside Rapa Plaza',
+    isDefault: true,
+  },
+  {
+    id: 'own-addr-2',
+    label: { en: 'Branch 2 (Store)', bn: 'শাখা ২ (স্টোর)' },
+    addressLine: '45 Satmasjid Road, Jigatola Bus Stand',
+    area: 'Jigatola, Dhaka',
+    note: '8:00 AM – 11:30 PM',
+    isDefault: false,
+  },
+];

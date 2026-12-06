@@ -16,6 +16,7 @@ import {
 import {
   DRUG_DATABASE,
   INITIAL_DEMAND_INSIGHTS,
+  INITIAL_OWNER_ADDRESSES,
   INITIAL_PATIENT_ORDERS,
   INITIAL_PATIENT_REVIEWS,
   INITIAL_PHARMACIES,
@@ -69,6 +70,7 @@ export function App() {
   const [shopBatches, setShopBatches] = useState<ShopBatch[]>(INITIAL_SHOP_BATCHES);
   const [demandInsights, setDemandInsights] = useState<DemandInsight[]>(INITIAL_DEMAND_INSIGHTS);
   const [shopOrders, setShopOrders] = useState<ShopOrder[]>(INITIAL_SHOP_ORDERS);
+  const [ownerAddresses, setOwnerAddresses] = useState<SavedAddress[]>(INITIAL_OWNER_ADDRESSES);
 
   useEffect(() => {
     try {
@@ -170,7 +172,10 @@ export function App() {
     showToast(lang === 'bn' ? 'সফলভাবে লগ আউট হয়েছে।' : 'Logged out safely.');
   };
 
-  const activeAddressArea = (addresses.find((a) => a.isDefault) ?? addresses[0])?.area;
+  const activeAddressArea =
+    currentUser?.role === 'owner'
+      ? (ownerAddresses.find((a) => a.isDefault) ?? ownerAddresses[0])?.area
+      : (addresses.find((a) => a.isDefault) ?? addresses[0])?.area;
 
   return (
     <div className="min-h-dvh w-full bg-[#DCE6E3] sm:py-4 flex justify-center items-start">
@@ -186,7 +191,6 @@ export function App() {
           onToggleOffline={() => setIsOffline((prev) => !prev)}
           user={currentUser}
           subtitle={activeAddressArea}
-          onLogout={handleLogout}
         />
 
         <div className="flex-1">
@@ -227,6 +231,9 @@ export function App() {
               setInsights={setDemandInsights}
               orders={shopOrders}
               setOrders={setShopOrders}
+              addresses={ownerAddresses}
+              setAddresses={setOwnerAddresses}
+              onLogout={handleLogout}
               onShowToast={showToast}
             />
           )}

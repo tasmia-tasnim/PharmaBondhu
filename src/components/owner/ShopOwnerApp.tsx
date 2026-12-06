@@ -16,11 +16,20 @@ import {
   Send,
   Sparkles,
   Search,
+  User,
+  MapPin,
+  Store,
+  ShieldCheck,
+  ChevronRight,
+  ArrowLeft,
+  LogOut,
+  Plus,
 } from 'lucide-react';
 import {
   DemandInsight,
   Language,
   RestockOrder,
+  SavedAddress,
   ShopBatch,
   ShopOrder,
   UserAccount,
@@ -31,7 +40,8 @@ import { formatBDT, getExpiryStatus, tLoc, toBnDigits } from '../../utils/helper
 import { ExpiryBadge } from '../StatusBadges';
 import { FastAddBatchModal } from './FastAddBatchModal';
 
-type OwnerTab = 'today' | 'stock' | 'insights' | 'restock';
+type OwnerTab = 'today' | 'stock' | 'insights' | 'restock' | 'account';
+type OwnerAccountSection = 'menu' | 'addresses' | 'license';
 type StockFilter = 'all' | 'expired' | 'expiring_soon' | 'low';
 
 interface ShopOwnerAppProps {
@@ -43,6 +53,9 @@ interface ShopOwnerAppProps {
   setInsights: React.Dispatch<React.SetStateAction<DemandInsight[]>>;
   orders: ShopOrder[];
   setOrders: React.Dispatch<React.SetStateAction<ShopOrder[]>>;
+  addresses: SavedAddress[];
+  setAddresses: React.Dispatch<React.SetStateAction<SavedAddress[]>>;
+  onLogout: () => void;
   onShowToast: (msg: string) => void;
 }
 
@@ -55,12 +68,24 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
   setInsights,
   orders,
   setOrders,
+  addresses,
+  setAddresses,
+  onLogout,
   onShowToast,
 }) => {
   const [activeTab, setActiveTab] = useState<OwnerTab>('today');
+  const [accountSection, setAccountSection] = useState<OwnerAccountSection>('menu');
   const [stockFilter, setStockFilter] = useState<StockFilter>('all');
   const [stockSearch, setStockSearch] = useState('');
   const [isFastAddOpen, setIsFastAddOpen] = useState(false);
+
+  // Add Shop Address form state
+  const [showAddAddress, setShowAddAddress] = useState(false);
+  const [addrLabel, setAddrLabel] = useState('');
+  const [addrLine, setAddrLine] = useState('');
+  const [addrArea, setAddrArea] = useState('');
+  const [addrNote, setAddrNote] = useState('');
+
   const [restockOrders, setRestockOrders] = useState<RestockOrder[]>([
     {
       id: 'rst-1',
@@ -71,6 +96,9 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
       status: 'confirmed',
     },
   ]);
+
+  const defaultAddr = addresses.find((a) => a.isDefault) ?? addresses[0];
+  const activeShopArea = defaultAddr?.area || user.area;
 
   const activeBatches = useMemo(() => batches.filter((b) => !b.quarantined), [batches]);
 
@@ -92,7 +120,6 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
     [activeBatches]
   );
 
-  // Filtered batches for Medicine Database tab
   const filteredBatches = useMemo(() => {
     return activeBatches.filter((b) => {
       const drug = DRUG_DATABASE.find((d) => d.id === b.drugId);
@@ -114,7 +141,6 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
     });
   }, [activeBatches, stockFilter, stockSearch]);
 
-  // Group batches by drugId to visually show multiple batches of the SAME drug
   const groupedBatches = useMemo(() => {
     const map = new Map<string, ShopBatch[]>();
     filteredBatches.forEach((b) => {
@@ -165,7 +191,12 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
     );
   };
 
-  const handleOneTapRestock = (drugId: string, distributor: string, qty: number, insightId?: string) => {
+  const handleOneTapRestock = (
+    drugId: string,
+    distributor: string,
+    qty: number,
+    insightId?: string
+  ) => {
     const drug = DRUG_DATABASE.find((d) => d.id === drugId);
     if (!drug) return;
 
@@ -207,7 +238,51 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
     );
   };
 
-  const completedSalesToday = 14850 + orders.filter((o) => o.status === 'completed').reduce((s, o) => s + o.totalAmount, 0);
+  const handleSetDefaultAddress = (addrId: string) => {
+    setAddresses((prev) => prev.map((a) => ({ ...a, isDefault: a.id === addrId })));
+    onShowToast(
+      lang === 'bn' ? 'প্রধান দোকানের ঠিকানা পরিবর্তন হয়েছে।' : 'Default shop address updated.'
+    );
+  };
+
+  const handleSubmitAddress = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!addrLine.trim() || !addrArea.trim()) return;
+    const label = addrLabel.trim() || (lang === 'bn' ? 'নতুন শাখা' : 'New Branch');
+    setAddresses((prev) => [
+      ...prev.map((a) => ({ ...a, isDefault: false })),
+      {
+        id: `own-addr-${Date.now()}`,
+        label: { en: label, bn: label },
+        addressLine: addrLine.trim(),
+        area: addrArea.trim(),
+        note: addrNote.trim() || undefined,
+        isDefault: true,
+      },
+    ]);
+    setAddrLabel('');
+    setAddrLine('');
+    setAddrArea('');
+    setAddrNote('');
+    setShowAddAddress(false);
+    onShowToast(
+      lang === 'bn' ? 'নতুন দোকানের ঠিকানা সংরক্ষণ হয়েছে!' : 'New shop address saved!'
+    );
+  };
+
+  const handleDeleteAddress = (addrId: string) => {
+    setAddresses((prev) => {
+      const remaining = prev.filter((a) => a.id !== addrId);
+      if (remaining.length > 0 && !remaining.some((a) => a.isDefault)) {
+        remaining[0] = { ...remaining[0], isDefault: true };
+      }
+      return remaining;
+    });
+  };
+
+  const completedSalesToday =
+    14850 +
+    orders.filter((o) => o.status === 'completed').reduce((s, o) => s + o.totalAmount, 0);
 
   return (
     <div className="flex flex-col min-h-[calc(100dvh-64px)] bg-[#F5F7FA]">
@@ -215,8 +290,8 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
         {/* ================= TAB 1: TODAY'S ACTION DASHBOARD ================= */}
         {activeTab === 'today' && (
           <div className="space-y-4">
-            {/* Shop Header Info */}
-            <div className="flex items-start justify-between gap-2">
+            {/* Shop Header Info + Saved Shop Address Pill */}
+            <div className="flex items-end justify-between gap-2">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wide text-[#1E3A5F]">
                   {user.licenseNo || 'DGDA-VERIFIED'}
@@ -225,6 +300,19 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
                   {t('ownerActionTitle', lang)}
                 </h2>
               </div>
+              {defaultAddr && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccountSection('addresses');
+                    setActiveTab('account');
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-white border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm max-w-[165px]"
+                >
+                  <MapPin className="w-3.5 h-3.5 text-[#1E3A5F] shrink-0" />
+                  <span className="truncate">{defaultAddr.area}</span>
+                </button>
+              )}
             </div>
 
             {/* ONE CLEAR PRIMARY ACTION: Fast Data Entry (Scan -> Qty, Batch, Expiry) */}
@@ -237,9 +325,8 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
               <span>{t('fastAddStockBtn', lang)}</span>
             </button>
 
-            {/* 3 ACTION-ONLY ALERT CARDS (Icons + Words, NEVER color alone!) */}
+            {/* 3 ACTION-ONLY ALERT CARDS */}
             <section className="space-y-2.5">
-              {/* RED: EXPIRED ITEMS */}
               <button
                 type="button"
                 onClick={() => {
@@ -272,7 +359,6 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
                 </span>
               </button>
 
-              {/* ORANGE: EXPIRING SOON */}
               <button
                 type="button"
                 onClick={() => {
@@ -301,7 +387,6 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
                 </span>
               </button>
 
-              {/* LOW STOCK */}
               <button
                 type="button"
                 onClick={() => setActiveTab('restock')}
@@ -453,7 +538,6 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
               </button>
             </div>
 
-            {/* Search & Filter Chips */}
             <div className="space-y-2.5">
               <div className="relative">
                 <Search className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -499,7 +583,6 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
               </div>
             </div>
 
-            {/* Grouped By Drug -> Shows Multiple Batches of Same Medicine! */}
             <div className="space-y-3">
               {groupedBatches.length === 0 ? (
                 <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-1">
@@ -538,7 +621,6 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
                         </span>
                       </div>
 
-                      {/* Per-batch rows */}
                       <div className="space-y-2.5">
                         {drugBatches.map((batch) => {
                           const status = getExpiryStatus(batch.expiryDate);
@@ -580,7 +662,6 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
                                 )}
                               </div>
 
-                              {/* Role-specific expiry actions */}
                               {status === 'expired' && (
                                 <button
                                   type="button"
@@ -622,20 +703,20 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
           </div>
         )}
 
-        {/* ================= TAB 3: DEMAND INSIGHTS (AI) ================= */}
+        {/* ================= TAB 3: LOCAL DEMAND INSIGHTS (NO "AI" LABEL) ================= */}
         {activeTab === 'insights' && (
           <div className="space-y-4">
             <div className="rounded-2xl bg-[#1E3A5F] text-white p-4 space-y-1.5">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-amber-300" />
                 <h2 className="text-lg font-extrabold">
-                  {lang === 'bn' ? 'এলাকার চাহিদা পূর্বাভাস (AI)' : 'Local Demand Insights (AI)'}
+                  {lang === 'bn' ? 'এলাকার চাহিদা পূর্বাভাস' : 'Local Demand Insights'}
                 </h2>
               </div>
               <p className="text-sm text-blue-100">
                 {lang === 'bn'
-                  ? `${user.area} এলাকায় রোগীরা এখন যে ওষুধগুলো সবচেয়ে বেশি খুঁজছেন:`
-                  : `Medicines trending in patient searches around ${user.area} this week:`}
+                  ? `${activeShopArea} এলাকায় রোগীরা এখন যে ওষুধগুলো সবচেয়ে বেশি খুঁজছেন:`
+                  : `Medicines trending in patient searches around ${activeShopArea} this week:`}
               </p>
             </div>
 
@@ -680,9 +761,7 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
                     </p>
 
                     <div className="flex items-center justify-between text-xs font-bold">
-                      <span
-                        className={currentQty <= 8 ? 'text-rose-700' : 'text-slate-700'}
-                      >
+                      <span className={currentQty <= 8 ? 'text-rose-700' : 'text-slate-700'}>
                         {lang === 'bn'
                           ? `আপনার স্টকে আছে: ${toBnDigits(currentQty, lang)} পাতা`
                           : `Your current stock: ${currentQty} strips`}
@@ -744,7 +823,6 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
               </p>
             </div>
 
-            {/* Low Stock Cards */}
             <div className="space-y-3">
               {lowStockBatches.map((batch) => {
                 const drug = DRUG_DATABASE.find((d) => d.id === batch.drugId);
@@ -784,7 +862,6 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
               })}
             </div>
 
-            {/* Recent Distributor Orders */}
             <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
               <h3 className="text-base font-extrabold text-slate-900">
                 {lang === 'bn' ? 'সাম্প্রতিক ডিস্ট্রিবিউটর অর্ডার' : 'Recent Distributor Orders'}
@@ -817,19 +894,344 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
             </div>
           </div>
         )}
+
+        {/* ================= TAB 5: SHOP OWNER ACCOUNT DASHBOARD ================= */}
+        {activeTab === 'account' && (
+          <div className="space-y-4">
+            {accountSection === 'menu' && (
+              <>
+                {/* Owner Profile Card */}
+                <section className="bg-white rounded-3xl border border-slate-200 p-4 shadow-sm flex items-center gap-3.5">
+                  <div className="w-14 h-14 rounded-2xl bg-[#1E3A5F] text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <Store className="w-7 h-7" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-xl font-extrabold text-slate-900 truncate">
+                      {user.shopName || user.name}
+                    </h2>
+                    <p className="text-sm font-semibold text-slate-600">
+                      {user.name} • {user.phone}
+                    </p>
+                    {defaultAddr && (
+                      <p className="text-xs text-[#1E3A5F] font-semibold flex items-center gap-1 mt-0.5 truncate">
+                        <MapPin className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{defaultAddr.area}</span>
+                      </p>
+                    )}
+                  </div>
+                </section>
+
+                {/* Owner Account Menu Rows (Matches Patient Account Dashboard!) */}
+                <section className="bg-white rounded-3xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setAccountSection('addresses')}
+                    className="w-full min-h-[72px] px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 active:bg-slate-100 transition"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="w-11 h-11 rounded-2xl bg-blue-100 text-[#1E3A5F] flex items-center justify-center shrink-0">
+                        <MapPin className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-base font-extrabold text-slate-900 leading-snug">
+                          {lang === 'bn' ? 'দোকানের ঠিকানা ও শাখা' : 'Shop Addresses & Branches'}
+                        </p>
+                        <p className="text-xs text-slate-600 mt-0.5 truncate">
+                          {defaultAddr
+                            ? `${tLoc(defaultAddr.label, lang)} • ${defaultAddr.area}`
+                            : lang === 'bn'
+                            ? 'দোকানের ঠিকানা যোগ করুন'
+                            : 'Add your pharmacy address'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-xs font-extrabold px-2.5 py-1 rounded-full bg-blue-100 text-[#1E3A5F]">
+                        {toBnDigits(addresses.length, lang)}
+                      </span>
+                      <ChevronRight className="w-5 h-5 text-slate-400" />
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setAccountSection('license')}
+                    className="w-full min-h-[72px] px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 active:bg-slate-100 transition"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                        <ShieldCheck className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-base font-extrabold text-slate-900 leading-snug">
+                          {lang === 'bn' ? 'ফার্মেসি লাইসেন্স ও যাচাই' : 'Pharmacy License & Verification'}
+                        </p>
+                        <p className="text-xs text-slate-600 mt-0.5 truncate">
+                          {user.licenseNo || 'DGDA-DC-44821'} •{' '}
+                          {lang === 'bn' ? 'যাচাইকৃত' : 'Verified'}
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStockFilter('expiring_soon');
+                      setActiveTab('stock');
+                    }}
+                    className="w-full min-h-[72px] px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 active:bg-slate-100 transition"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="w-11 h-11 rounded-2xl bg-orange-100 text-orange-800 flex items-center justify-center shrink-0">
+                        <Tag className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-base font-extrabold text-slate-900 leading-snug">
+                          {lang === 'bn' ? 'ডিসকাউন্ট কর্নার তালিকা' : 'Discount Corner Listings'}
+                        </p>
+                        <p className="text-xs text-slate-600 mt-0.5 truncate">
+                          {lang === 'bn'
+                            ? `${toBnDigits(orangeBatches.length, lang)}টি শীঘ্রই মেয়াদ শেষ ব্যাচ`
+                            : `${orangeBatches.length} near-expiry batches`}
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
+                  </button>
+                </section>
+
+                {/* Log Out Button */}
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="w-full min-h-[50px] rounded-2xl bg-white border border-rose-200 text-rose-700 font-bold text-base flex items-center justify-center gap-2 hover:bg-rose-50 transition"
+                >
+                  <LogOut className="w-5 h-5" />
+                  <span>{lang === 'bn' ? 'অ্যাকাউন্ট থেকে লগ আউট' : 'Log Out'}</span>
+                </button>
+              </>
+            )}
+
+            {/* SUB-VIEW: SHOP ADDRESSES (Matches Patient Saved Addresses!) */}
+            {accountSection === 'addresses' && (
+              <div className="space-y-4">
+                <div className="flex items-start gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setAccountSection('menu')}
+                    aria-label={lang === 'bn' ? 'অ্যাকাউন্টে ফিরুন' : 'Back to Account'}
+                    className="w-11 h-11 rounded-full bg-white border border-slate-200 shadow-sm flex items-center justify-center text-slate-800 shrink-0 active:scale-95 transition"
+                  >
+                    <ArrowLeft className="w-5 h-5" />
+                  </button>
+                  <div>
+                    <h2 className="text-xl font-extrabold text-slate-900 leading-tight">
+                      {lang === 'bn' ? 'দোকানের ঠিকানা ও শাখা' : 'Shop Addresses & Branches'}
+                    </h2>
+                    <p className="text-sm text-slate-600 mt-0.5">
+                      {lang === 'bn'
+                        ? 'রোগীরা এই ঠিকানায় আপনার ফার্মেসি দেখতে পাবেন'
+                        : 'Patients see this location for pickup & nearby search'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  {addresses.map((addr) => (
+                    <div
+                      key={addr.id}
+                      className={`bg-white rounded-2xl border-2 p-4 space-y-2 shadow-sm ${
+                        addr.isDefault ? 'border-[#1E3A5F] bg-blue-50/20' : 'border-slate-200'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <span className="text-base font-extrabold text-slate-900">
+                              {tLoc(addr.label, lang)}
+                            </span>
+                            {addr.isDefault && (
+                              <span className="rounded-full bg-blue-100 text-[#1E3A5F] px-2.5 py-0.5 text-xs font-bold">
+                                {lang === 'bn' ? 'প্রধান' : 'Primary'}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-sm text-slate-800">{addr.addressLine}</p>
+                          <p className="text-xs font-semibold text-slate-600">{addr.area}</p>
+                          {addr.note && <p className="text-xs text-slate-500 italic">{addr.note}</p>}
+                        </div>
+
+                        {addresses.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAddress(addr.id)}
+                            aria-label="Delete address"
+                            className="w-10 h-10 rounded-xl bg-red-50 text-red-700 flex items-center justify-center shrink-0"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+
+                      {!addr.isDefault && (
+                        <button
+                          type="button"
+                          onClick={() => handleSetDefaultAddress(addr.id)}
+                          className="min-h-[40px] px-3 rounded-xl bg-slate-100 hover:bg-blue-50 text-[#1E3A5F] text-xs font-bold"
+                        >
+                          {lang === 'bn' ? 'প্রধান ঠিকানা করুন' : 'Set as Primary Shop'}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {!showAddAddress ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowAddAddress(true)}
+                    className="w-full min-h-[52px] rounded-2xl bg-[#1E3A5F] hover:bg-[#172A45] text-white font-bold text-base flex items-center justify-center gap-2"
+                  >
+                    <Plus className="w-5 h-5" />
+                    <span>{lang === 'bn' ? 'নতুন দোকানের ঠিকানা যোগ করুন' : 'Add Shop Address'}</span>
+                  </button>
+                ) : (
+                  <form
+                    onSubmit={handleSubmitAddress}
+                    className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm"
+                  >
+                    <h3 className="text-base font-extrabold text-slate-900">
+                      {lang === 'bn' ? 'নতুন শাখার ঠিকানা লিখুন' : 'New Shop / Branch Address'}
+                    </h3>
+                    <input
+                      type="text"
+                      value={addrLabel}
+                      onChange={(e) => setAddrLabel(e.target.value)}
+                      placeholder={
+                        lang === 'bn'
+                          ? 'নাম (যেমন: প্রধান শাখা, শাখা ২)'
+                          : 'Label (e.g. Main Shop, Branch 2)'
+                      }
+                      className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-300 text-sm text-slate-900"
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={addrLine}
+                      onChange={(e) => setAddrLine(e.target.value)}
+                      placeholder={
+                        lang === 'bn'
+                          ? 'দোকান নম্বর, রোড ও মার্কেটের নাম'
+                          : 'Shop no., Road & Market name'
+                      }
+                      className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-300 text-sm text-slate-900"
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={addrArea}
+                      onChange={(e) => setAddrArea(e.target.value)}
+                      placeholder={
+                        lang === 'bn' ? 'এলাকা (যেমন: ধানমন্ডি ২৭, ঢাকা)' : 'Area (e.g. Dhanmondi 27, Dhaka)'
+                      }
+                      className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-300 text-sm text-slate-900"
+                    />
+                    <input
+                      type="text"
+                      value={addrNote}
+                      onChange={(e) => setAddrNote(e.target.value)}
+                      placeholder={
+                        lang === 'bn'
+                          ? 'খোলার সময় বা পরিচিত চিহ্ন (ঐচ্ছিক)'
+                          : 'Open hours or landmark (optional)'
+                      }
+                      className="w-full min-h-[46px] px-3.5 rounded-xl border border-slate-300 text-sm text-slate-900"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowAddAddress(false)}
+                        className="flex-1 min-h-[46px] rounded-xl bg-slate-100 text-slate-700 font-bold text-sm"
+                      >
+                        {lang === 'bn' ? 'বাতিল' : 'Cancel'}
+                      </button>
+                      <button
+                        type="submit"
+                        className="flex-1 min-h-[46px] rounded-xl bg-[#1E3A5F] text-white font-bold text-sm"
+                      >
+                        {lang === 'bn' ? 'সংরক্ষণ করুন' : 'Save Address'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
+
+            {/* SUB-VIEW: PHARMACY LICENSE & VERIFICATION */}
+            {accountSection === 'license' && (
+              <div className="space-y-4">
+                <div className="flex items-start gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setAccountSection('menu')}
+                    aria-label={lang === 'bn' ? 'অ্যাকাউন্টে ফিরুন' : 'Back to Account'}
+                    className="w-11 h-11 rounded-full bg-white border border-slate-200 shadow-sm flex items-center justify-center text-slate-800 shrink-0 active:scale-95 transition"
+                  >
+                    <ArrowLeft className="w-5 h-5" />
+                  </button>
+                  <div>
+                    <h2 className="text-xl font-extrabold text-slate-900 leading-tight">
+                      {lang === 'bn' ? 'ফার্মেসি লাইসেন্স তথ্য' : 'Pharmacy License & Verification'}
+                    </h2>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm">
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-900">
+                    <ShieldCheck className="w-4 h-4 text-emerald-700" />
+                    <span>{lang === 'bn' ? 'যাচাইকৃত ফার্মেসি ব্যাজ সক্রিয়' : 'Verified Pharmacy Badge Active'}</span>
+                  </div>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between py-2 border-b border-slate-100">
+                      <span className="text-slate-500">{lang === 'bn' ? 'ফার্মেসির নাম' : 'Pharmacy Name'}</span>
+                      <span className="font-bold text-slate-900">{user.shopName || user.name}</span>
+                    </div>
+                    <div className="flex justify-between py-2 border-b border-slate-100">
+                      <span className="text-slate-500">{lang === 'bn' ? 'মালিকের নাম' : 'Owner'}</span>
+                      <span className="font-bold text-slate-900">{user.name}</span>
+                    </div>
+                    <div className="flex justify-between py-2 border-b border-slate-100">
+                      <span className="text-slate-500">{lang === 'bn' ? 'ড্রাগ লাইসেন্স নং' : 'DGDA License No.'}</span>
+                      <span className="font-bold text-slate-900 font-mono">
+                        {user.licenseNo || 'DGDA-DC-44821'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between py-2">
+                      <span className="text-slate-500">{lang === 'bn' ? 'মোবাইল' : 'Phone'}</span>
+                      <span className="font-bold text-slate-900">{user.phone}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </main>
 
-      {/* OWNER BOTTOM NAVIGATION (Distinct Navy Accent) */}
+      {/* FLOATING PILL BOTTOM NAVIGATION BAR (Matches Patient Side Pill Design!) */}
       <nav
         aria-label="Shop owner navigation"
-        className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 bg-white border-t border-slate-200 px-2 py-1.5 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]"
+        className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-20px)] max-w-[410px] z-30 bg-white/95 backdrop-blur-md rounded-full border border-slate-200/90 p-1.5 shadow-[0_8px_28px_rgba(15,23,42,0.14)]"
       >
-        <div className="grid grid-cols-4 gap-1">
+        <div className="grid grid-cols-5 items-center gap-0.5">
           {[
             { id: 'today' as OwnerTab, icon: LayoutDashboard, label: t('ownerNavToday', lang) },
             { id: 'stock' as OwnerTab, icon: Boxes, label: t('ownerNavInventory', lang) },
             { id: 'insights' as OwnerTab, icon: TrendingUp, label: t('ownerNavInsights', lang) },
             { id: 'restock' as OwnerTab, icon: Truck, label: t('ownerNavTools', lang) },
+            { id: 'account' as OwnerTab, icon: User, label: t('ownerNavAccount', lang) },
           ].map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -837,14 +1239,23 @@ export const ShopOwnerApp: React.FC<ShopOwnerAppProps> = ({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`min-h-[54px] rounded-xl flex flex-col items-center justify-center gap-0.5 px-1 transition ${
+                onClick={() => {
+                  if (item.id === 'account' && activeTab === 'account') {
+                    setAccountSection('menu');
+                  }
+                  setActiveTab(item.id);
+                }}
+                className={`min-h-[52px] rounded-full flex flex-col items-center justify-center gap-0.5 px-1 transition ${
                   active
-                    ? 'bg-blue-50 text-[#1E3A5F] font-extrabold'
-                    : 'text-slate-600 hover:bg-slate-50 font-semibold'
+                    ? 'bg-slate-200/85 text-slate-950 font-extrabold'
+                    : 'text-slate-600 hover:bg-slate-100/70 font-semibold'
                 }`}
               >
-                <Icon className={`w-5 h-5 ${active ? 'text-[#1E3A5F]' : 'text-slate-500'}`} />
+                <Icon
+                  className={`w-[20px] h-[20px] ${
+                    active ? 'text-slate-950 stroke-[2.4]' : 'text-slate-500 stroke-[1.9]'
+                  }`}
+                />
                 <span className="text-[11px] leading-tight truncate max-w-full">
                   {item.label}
                 </span>

@@ -150,10 +150,11 @@ export const UI_TEXT = {
   },
 
   // Shop Owner Navigation
-  ownerNavToday: { en: 'Today', bn: 'আজকের কাজ' },
+  ownerNavToday: { en: 'Today', bn: 'আজ' },
   ownerNavInventory: { en: 'Stock', bn: 'স্টক' },
-  ownerNavInsights: { en: 'Demand AI', bn: 'চাহিদা AI' },
+  ownerNavInsights: { en: 'Demand', bn: 'চাহিদা' },
   ownerNavTools: { en: 'Restock', bn: 'রিস্টক' },
+  ownerNavAccount: { en: 'Account', bn: 'অ্যাকাউন্ট' },
 
   // Shop Owner Dashboard
   ownerActionTitle: { en: 'Needs Your Action Today', bn: 'আজ যা করা জরুরি' },
