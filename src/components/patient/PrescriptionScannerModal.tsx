@@ -18,6 +18,8 @@ import {
   Split,
   ShoppingBag,
   ArrowLeft,
+  FileText,
+  Eye,
 } from 'lucide-react';
 import {
   CartItem,
@@ -41,6 +43,7 @@ import {
   StockOutBadge,
   VerifiedPharmacyBadge,
 } from '../StatusBadges';
+import { DummyPrescriptionPad, DummyPrescriptionVariant } from './DummyPrescriptionPad';
 
 interface PrescriptionScannerModalProps {
   lang: Language;
@@ -60,6 +63,9 @@ export const PrescriptionScannerModal: React.FC<PrescriptionScannerModalProps> =
   onSaveToReminders,
 }) => {
   const [step, setStep] = useState<ScanStep>('capture');
+  const [selectedSample, setSelectedSample] = useState<DummyPrescriptionVariant>('shuchona');
+  const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState<string | null>(null);
+  const [showRxPreviewInReview, setShowRxPreviewInReview] = useState(false);
   const [progress, setProgress] = useState(0);
   const [medicines, setMedicines] = useState<ExtractedMedicine[]>([]);
   const [expandedMedId, setExpandedMedId] = useState<string | null>(null);
@@ -68,14 +74,17 @@ export const PrescriptionScannerModal: React.FC<PrescriptionScannerModalProps> =
   const [remindersSaved, setRemindersSaved] = useState(false);
   const [showClosestOnly, setShowClosestOnly] = useState(false);
 
-  const startScan = (sampleType: 'standard' | 'partial') => {
+  const startScan = (sampleType: DummyPrescriptionVariant, customImageUrl?: string) => {
+    setSelectedSample(sampleType);
+    setUploadedPreviewUrl(customImageUrl ?? null);
+    setShowRxPreviewInReview(false);
     setStep('reading');
     setProgress(15);
     setRemindersSaved(false);
     setShowClosestOnly(false);
 
     const picked =
-      sampleType === 'standard'
+      sampleType === 'shuchona'
         ? SAMPLE_PRESCRIPTION_STANDARD.map((m) => ({ ...m }))
         : SAMPLE_PRESCRIPTION_PARTIAL.map((m) => ({ ...m }));
 
@@ -274,35 +283,88 @@ export const PrescriptionScannerModal: React.FC<PrescriptionScannerModalProps> =
 
         {/* Modal Body */}
         <div className="p-4 overflow-y-auto app-scroll space-y-4 flex-1">
-          {/* STEP 1: CAPTURE (2nd tap from Home!) */}
+          {/* STEP 1: CAPTURE WITH REALISTIC SHUCHONA DUMMY PRESCRIPTION */}
           {step === 'capture' && (
             <div className="space-y-4">
-              {/* Simulated Viewfinder */}
-              <div className="rounded-2xl bg-slate-900 text-white p-5 flex flex-col items-center justify-center text-center space-y-3 border-2 border-dashed border-teal-400/60 min-h-[180px]">
-                <div className="w-14 h-14 rounded-2xl bg-teal-600/30 border border-teal-400/50 flex items-center justify-center">
-                  <Camera className="w-7 h-7 text-teal-200" />
-                </div>
-                <div className="space-y-1">
-                  <p className="text-base font-bold">{t('stepCapture', lang)}</p>
-                  <p className="text-sm text-slate-300">
-                    {lang === 'bn'
-                      ? 'পরিষ্কার আলোতে প্রেসক্রিপশনটি ধরুন। আমরা ওষুধের নাম ও দিন সংখ্যা পড়ে নেব।'
-                      : 'Hold prescription in clear light. We extract medicine names & course days.'}
-                  </p>
+              {/* Sample Prescription Picker */}
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold text-slate-600 uppercase tracking-wide px-1">
+                  {lang === 'bn'
+                    ? 'ডেমো প্রেসক্রিপশন বেছে নিন'
+                    : 'Choose a dummy prescription to demo'}
+                </p>
+                <div className="grid grid-cols-2 bg-slate-200/75 p-1 rounded-xl gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSample('shuchona')}
+                    className={`min-h-[42px] px-2 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${
+                      selectedSample === 'shuchona'
+                        ? 'bg-white text-teal-900 shadow-sm'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">
+                      {lang === 'bn' ? 'শূচনার প্রেসক্রিপশন' : "Shuchona's Rx"}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSample('diabetes')}
+                    className={`min-h-[42px] px-2 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${
+                      selectedSample === 'diabetes'
+                        ? 'bg-white text-amber-900 shadow-sm'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    <Split className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">
+                      {lang === 'bn' ? 'ডায়াবেটিস (আংশিক স্টক)' : 'Diabetes (Split Order)'}
+                    </span>
+                  </button>
                 </div>
               </div>
 
-              {/* Primary CTA: 2nd tap completes capture */}
+              {/* Camera Viewfinder showing Shuchona's actual dummy handwritten Rx */}
+              <div className="rounded-3xl bg-slate-900 p-3.5 space-y-2.5 border-2 border-teal-500/40 shadow-inner">
+                <div className="flex items-center justify-between text-[11px] font-bold text-teal-200 px-1">
+                  <span className="flex items-center gap-1.5">
+                    <Camera className="w-3.5 h-3.5" />
+                    {lang === 'bn' ? 'লাইভ প্রিভিউ — হাতে লেখা প্রেসক্রিপশন' : 'Prescription Preview'}
+                  </span>
+                  <span className="text-slate-300">
+                    {selectedSample === 'shuchona'
+                      ? lang === 'bn'
+                        ? '৩টি ওষুধ'
+                        : '3 medicines'
+                      : lang === 'bn'
+                      ? 'স্প্লিট অর্ডার ডেমো'
+                      : 'Split order demo'}
+                  </span>
+                </div>
+
+                <DummyPrescriptionPad variant={selectedSample} />
+              </div>
+
+              {/* Primary CTA: 2nd tap scans Shuchona's prescription! */}
               <button
                 type="button"
-                onClick={() => startScan('standard')}
+                onClick={() => startScan(selectedSample)}
                 className="w-full min-h-[54px] rounded-2xl bg-[#0F766E] hover:bg-[#115E59] text-white font-bold text-base flex items-center justify-center gap-2.5 shadow-sm active:scale-[0.99] transition"
               >
                 <Camera className="w-5 h-5" />
-                <span>{t('takePhotoBtn', lang)}</span>
+                <span>
+                  {selectedSample === 'shuchona'
+                    ? lang === 'bn'
+                      ? 'শূচনার প্রেসক্রিপশন স্ক্যান করুন'
+                      : "Scan Shuchona's Prescription"
+                    : lang === 'bn'
+                    ? 'ডায়াবেটিস প্রেসক্রিপশন স্ক্যান করুন'
+                    : 'Scan Diabetes Prescription'}
+                </span>
               </button>
 
-              {/* Upload real file from phone (triggers simulated OCR on the photo) */}
+              {/* Upload real photo from phone */}
               <label className="w-full min-h-[48px] rounded-2xl bg-white border border-slate-300 text-slate-800 font-semibold text-base flex items-center justify-center gap-2 cursor-pointer hover:bg-slate-50 transition">
                 <Upload className="w-5 h-5 text-teal-700" />
                 <span>{t('uploadPhotoBtn', lang)}</span>
@@ -310,74 +372,118 @@ export const PrescriptionScannerModal: React.FC<PrescriptionScannerModalProps> =
                   type="file"
                   accept="image/*"
                   className="hidden"
-                  onChange={() => startScan('standard')}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    const url = file ? URL.createObjectURL(file) : undefined;
+                    startScan('shuchona', url);
+                  }}
                 />
               </label>
-
-              {/* Secondary demo option to showcase "No pharmacy has all items" split order flow */}
-              <button
-                type="button"
-                onClick={() => startScan('partial')}
-                className="w-full min-h-[46px] rounded-xl bg-amber-50 border border-amber-200 text-amber-950 font-semibold text-sm flex items-center justify-center gap-2 hover:bg-amber-100/70 transition"
-              >
-                <Split className="w-4 h-4 text-amber-800" />
-                <span>{t('snapPartialSampleBtn', lang)}</span>
-              </button>
 
               <MedicalSafetyCallout lang={lang} />
             </div>
           )}
 
-          {/* STEP 2: PROGRESS & FEEDBACK */}
+          {/* STEP 2: PROGRESS & LIVE LASER SCAN FEEDBACK */}
           {step === 'reading' && (
-            <div className="py-10 px-3 flex flex-col items-center text-center space-y-5">
-              <div className="relative">
-                <div className="w-20 h-20 rounded-full bg-teal-100 flex items-center justify-center">
-                  <Sparkles className="w-9 h-9 text-teal-700 animate-pulse" />
-                </div>
-                <div className="absolute inset-0 rounded-full border-2 border-teal-500 animate-pulse-ring" />
-              </div>
-
-              <div className="space-y-1.5">
-                <h3 className="text-xl font-bold text-slate-900">{t('readingTitle', lang)}</h3>
-                <p className="text-base text-slate-600">{t('readingSub', lang)}</p>
-              </div>
-
-              <div className="w-full max-w-xs space-y-2">
-                <div className="w-full h-3 rounded-full bg-slate-200 overflow-hidden">
+            <div className="py-3 space-y-4">
+              {uploadedPreviewUrl ? (
+                <div className="relative rounded-2xl overflow-hidden border-2 border-teal-500 bg-slate-900 max-h-[240px]">
+                  <img
+                    src={uploadedPreviewUrl}
+                    alt="Uploaded prescription"
+                    className="w-full h-[220px] object-cover opacity-90"
+                  />
                   <div
-                    className="h-full bg-teal-700 rounded-full transition-all duration-500"
-                    style={{ width: `${progress}%` }}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-0 right-0 h-1.5 bg-gradient-to-r from-transparent via-teal-400 to-transparent shadow-[0_0_16px_4px_rgba(20,184,166,0.75)] animate-scan-sweep"
                   />
                 </div>
-                <div className="flex justify-between text-xs font-semibold text-slate-600">
-                  <span>
-                    {lang === 'bn' ? 'হাতের লেখা শনাক্ত' : 'Handwriting OCR'}
-                  </span>
-                  <span>{toBnDigits(progress, lang)}%</span>
-                </div>
-              </div>
+              ) : (
+                <DummyPrescriptionPad variant={selectedSample} scanning />
+              )}
 
-              <DrugSourcePill lang={lang} />
+              <div className="flex flex-col items-center text-center space-y-3 pt-1">
+                <div className="flex items-center gap-2 text-teal-800">
+                  <Sparkles className="w-5 h-5 animate-pulse" />
+                  <h3 className="text-lg font-extrabold text-slate-900">
+                    {t('readingTitle', lang)}
+                  </h3>
+                </div>
+                <p className="text-sm text-slate-600">{t('readingSub', lang)}</p>
+
+                <div className="w-full space-y-1.5">
+                  <div className="w-full h-3 rounded-full bg-slate-200 overflow-hidden">
+                    <div
+                      className="h-full bg-teal-700 rounded-full transition-all duration-500"
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                  <div className="flex justify-between text-xs font-semibold text-slate-600">
+                    <span>
+                      {lang === 'bn' ? 'হাতের লেখা শনাক্ত করা হচ্ছে' : 'Reading handwritten lines'}
+                    </span>
+                    <span>{toBnDigits(progress, lang)}%</span>
+                  </div>
+                </div>
+
+                <DrugSourcePill lang={lang} />
+              </div>
             </div>
           )}
 
           {/* STEP 3: EDITABLE CONFIRMATION + DRUG DATABASE INFO */}
           {step === 'review' && (
             <div className="space-y-4">
-              <div className="bg-teal-50 border border-teal-200 rounded-2xl p-3.5 space-y-2">
+              <div className="bg-teal-50 border border-teal-200 rounded-2xl p-3.5 space-y-2.5">
                 <div className="flex items-start gap-2.5">
                   <CheckCircle2 className="w-5 h-5 text-teal-700 shrink-0 mt-0.5" />
                   <div>
                     <p className="text-sm font-bold text-teal-950">
-                      {lang === 'bn'
+                      {selectedSample === 'shuchona'
+                        ? lang === 'bn'
+                          ? `শূচনার প্রেসক্রিপশন থেকে ${toBnDigits(medicines.length, lang)}টি ওষুধ পাওয়া গেছে`
+                          : `${medicines.length} medicines detected from Shuchona's Rx`
+                        : lang === 'bn'
                         ? `${toBnDigits(medicines.length, lang)}টি ওষুধ পাওয়া গেছে`
                         : `${medicines.length} medicines detected`}
                     </p>
                     <p className="text-sm text-teal-900/90 mt-0.5">{t('confirmListHint', lang)}</p>
                   </div>
                 </div>
-                <DrugSourcePill lang={lang} />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <DrugSourcePill lang={lang} />
+                  <button
+                    type="button"
+                    onClick={() => setShowRxPreviewInReview((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-900 bg-white border border-teal-300 rounded-lg px-2.5 py-1.5 active:scale-95 transition"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>
+                      {showRxPreviewInReview
+                        ? lang === 'bn'
+                          ? 'প্রেসক্রিপশন লুকান'
+                          : 'Hide Rx'
+                        : lang === 'bn'
+                        ? 'মূল প্রেসক্রিপশন দেখুন'
+                        : 'Compare Rx'}
+                    </span>
+                  </button>
+                </div>
+
+                {showRxPreviewInReview && (
+                  <div className="pt-1">
+                    {uploadedPreviewUrl ? (
+                      <img
+                        src={uploadedPreviewUrl}
+                        alt="Scanned prescription"
+                        className="w-full max-h-[200px] object-cover rounded-xl border border-slate-300"
+                      />
+                    ) : (
+                      <DummyPrescriptionPad variant={selectedSample} compact />
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Editable List of Extracted Medicines */}
