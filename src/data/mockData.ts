@@ -3,7 +3,10 @@ import {
   DoseReminder,
   DrugInfo,
   ExtractedMedicine,
+  PatientOrderHistory,
+  PatientReview,
   Pharmacy,
+  SavedAddress,
   ShopBatch,
   ShopOrder,
   SubscriptionItem,
@@ -777,4 +780,87 @@ export const VOICE_SAMPLE_QUERIES = [
   { labelBn: '“গ্যাসের ওষুধ”', labelEn: '“Gastric medicine”', query: 'গ্যাস' },
   { labelBn: '“ইনসুলিন”', labelEn: '“Insulin”', query: 'ইনসুলিন' },
   { labelBn: '“প্রেসারের ওষুধ”', labelEn: '“Blood pressure”', query: 'প্রেসার' },
+];
+
+export const MEDICINE_CATEGORIES = [
+  { id: 'fever', label: { en: 'Fever & Pain', bn: 'জ্বর ও ব্যথা' }, query: 'Napa', emoji: '🌡️', bg: 'bg-rose-50 border-rose-200' },
+  { id: 'gastric', label: { en: 'Gastric', bn: 'গ্যাস্ট্রিক' }, query: 'Sergel', emoji: '💊', bg: 'bg-amber-50 border-amber-200' },
+  { id: 'diabetes', label: { en: 'Diabetes', bn: 'ডায়াবেটিস' }, query: 'Insulin', emoji: '🩸', bg: 'bg-blue-50 border-blue-200' },
+  { id: 'bp', label: { en: 'Pressure', bn: 'রক্তচাপ' }, query: 'Osartil', emoji: '❤️', bg: 'bg-teal-50 border-teal-200' },
+  { id: 'allergy', label: { en: 'Allergy', bn: 'অ্যালার্জি' }, query: 'Monas', emoji: '🌬️', bg: 'bg-indigo-50 border-indigo-200' },
+  { id: 'ors', label: { en: 'Saline', bn: 'স্যালাইন' }, query: 'ORSaline', emoji: '💧', bg: 'bg-cyan-50 border-cyan-200' },
+];
+
+export const INITIAL_RECENT_SEARCHES = ['Napa Extra', 'Sergel 20', 'Insulin', 'Bondhu Model Pharmacy'];
+
+export const POPULAR_MEDICINE_CHIPS = [
+  { en: 'Napa Extra', bn: 'নাপা এক্সট্রা', query: 'Napa Extra' },
+  { en: 'Sergel 20', bn: 'সার্জেল ২০', query: 'Sergel 20' },
+  { en: 'Mixtard Insulin', bn: 'ইনসুলিন', query: 'Mixtard' },
+  { en: 'Monas 10', bn: 'মোনাস ১০', query: 'Monas 10' },
+  { en: 'Comet 500', bn: 'কমেট ৫০০', query: 'Comet 500' },
+  { en: 'Osartil 50', bn: 'ওসার্টিল ৫০', query: 'Osartil 50' },
+  { en: 'Zimax 500', bn: 'জিম্যাক্স ৫০০', query: 'Zimax 500' },
+  { en: 'SMC ORSaline', bn: 'ওরস্যালাইন', query: 'ORSaline' },
+];
+
+export const INITIAL_PATIENT_ORDERS: PatientOrderHistory[] = [
+  {
+    id: 'PB-9042',
+    pharmacyId: 'ph-bondhu',
+    pharmacyName: { en: 'Bondhu Model Pharmacy', bn: 'বন্ধু মডেল ফার্মেসি' },
+    type: 'delivery',
+    date: '02 Dec 2026',
+    itemsSummary: { en: 'Sergel 20 (x2), Napa Extra (x1)', bn: 'সার্জেল ২০ (২টি), নাপা এক্সট্রা (১টি)' },
+    totalAmount: 195,
+    status: 'delivered',
+  },
+  {
+    id: 'PB-8810',
+    pharmacyId: 'ph-lazz',
+    pharmacyName: { en: 'Shifa Care Pharma', bn: 'শিফা কেয়ার ফার্মা' },
+    type: 'reserve',
+    date: '25 Nov 2026',
+    itemsSummary: { en: 'Zimax 500 (x1), SMC ORSaline-N (x1)', bn: 'জিম্যাক্স ৫০০ (১টি), ওরস্যালাইন-এন (১টি)' },
+    totalAmount: 270,
+    status: 'picked_up',
+  },
+];
+
+export const INITIAL_PATIENT_REVIEWS: PatientReview[] = [
+  {
+    id: 'rev-1',
+    pharmacyId: 'ph-bondhu',
+    pharmacyName: { en: 'Bondhu Model Pharmacy', bn: 'বন্ধু মডেল ফার্মেসি' },
+    rating: 5,
+    comment: 'Exact MRP price, genuine medicine and very polite pharmacist.',
+    date: '03 Dec 2026',
+  },
+  {
+    id: 'rev-2',
+    pharmacyId: 'ph-lazz',
+    pharmacyName: { en: 'Shifa Care Pharma', bn: 'শিফা কেয়ার ফার্মা' },
+    rating: 4,
+    comment: '20-minute reserve was ready when I reached the counter.',
+    date: '26 Nov 2026',
+  },
+];
+
+export const INITIAL_SAVED_ADDRESSES: SavedAddress[] = [
+  {
+    id: 'addr-1',
+    label: { en: 'Home', bn: 'বাসা' },
+    addressLine: 'House 14, Road 16, Dhanmondi 27',
+    area: 'Dhanmondi, Dhaka',
+    note: 'Flat 3B, call before arrival',
+    isDefault: true,
+  },
+  {
+    id: 'addr-2',
+    label: { en: 'Parents Home', bn: 'মা-বাবার বাসা' },
+    addressLine: '22/A Lake Circus, Kalabagan',
+    area: 'Kalabagan, Dhaka',
+    note: 'Ground floor gate',
+    isDefault: false,
+  },
 ];

@@ -4,7 +4,10 @@ import {
   DemandInsight,
   DoseReminder,
   Language,
+  PatientOrderHistory,
+  PatientReview,
   Pharmacy,
+  SavedAddress,
   ShopBatch,
   ShopOrder,
   SubscriptionItem,
@@ -13,8 +16,11 @@ import {
 import {
   DRUG_DATABASE,
   INITIAL_DEMAND_INSIGHTS,
+  INITIAL_PATIENT_ORDERS,
+  INITIAL_PATIENT_REVIEWS,
   INITIAL_PHARMACIES,
   INITIAL_REMINDERS,
+  INITIAL_SAVED_ADDRESSES,
   INITIAL_SHOP_BATCHES,
   INITIAL_SHOP_ORDERS,
   INITIAL_SUBSCRIPTIONS,
@@ -53,16 +59,17 @@ export function App() {
 
   // Patient shared state
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [isCartOpen, setIsCartOpen] = useState(false);
   const [reminders, setReminders] = useState<DoseReminder[]>(INITIAL_REMINDERS);
   const [subscriptions, setSubscriptions] = useState<SubscriptionItem[]>(INITIAL_SUBSCRIPTIONS);
+  const [orderHistory, setOrderHistory] = useState<PatientOrderHistory[]>(INITIAL_PATIENT_ORDERS);
+  const [reviews, setReviews] = useState<PatientReview[]>(INITIAL_PATIENT_REVIEWS);
+  const [addresses, setAddresses] = useState<SavedAddress[]>(INITIAL_SAVED_ADDRESSES);
 
   // Shop Owner shared state
   const [shopBatches, setShopBatches] = useState<ShopBatch[]>(INITIAL_SHOP_BATCHES);
   const [demandInsights, setDemandInsights] = useState<DemandInsight[]>(INITIAL_DEMAND_INSIGHTS);
   const [shopOrders, setShopOrders] = useState<ShopOrder[]>(INITIAL_SHOP_ORDERS);
 
-  // Persist dynamic user list to localStorage
   useEffect(() => {
     try {
       localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
@@ -71,7 +78,6 @@ export function App() {
     }
   }, [users]);
 
-  // Listen to browser network changes
   useEffect(() => {
     const goOffline = () => setIsOffline(true);
     const goOnline = () => setIsOffline(false);
@@ -93,8 +99,7 @@ export function App() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // Live-sync Shop Owner's batch changes (discount corner, added stock, quarantined expired)
-  // into Bondhu Model Pharmacy's patient-facing inventory!
+  // Live-sync Shop Owner's batch changes into Bondhu Model Pharmacy's patient-facing inventory
   const syncedPharmacies: Pharmacy[] = useMemo(() => {
     return INITIAL_PHARMACIES.map((ph) => {
       if (ph.id !== 'ph-bondhu') return ph;
@@ -156,23 +161,19 @@ export function App() {
   const handleLoginSuccess = (foundUser: UserAccount) => {
     setCurrentUser(foundUser);
     showToast(
-      lang === 'bn'
-        ? `স্বাগতম, ${foundUser.name}!`
-        : `Welcome back, ${foundUser.name}!`
+      lang === 'bn' ? `স্বাগতম, ${foundUser.name}!` : `Welcome back, ${foundUser.name}!`
     );
   };
 
   const handleLogout = () => {
     setCurrentUser(null);
-    setIsCartOpen(false);
     showToast(lang === 'bn' ? 'সফলভাবে লগ আউট হয়েছে।' : 'Logged out safely.');
   };
 
-  const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const activeAddressArea = (addresses.find((a) => a.isDefault) ?? addresses[0])?.area;
 
   return (
     <div className="min-h-dvh w-full bg-[#DCE6E3] sm:py-4 flex justify-center items-start">
-      {/* Phone-first App Shell (full screen on phones, clean 430px app frame on desktop) */}
       <div
         className={`w-full max-w-[430px] min-h-dvh sm:min-h-[844px] sm:rounded-[32px] sm:border sm:border-slate-300/80 sm:shadow-2xl overflow-x-clip relative flex flex-col ${
           currentUser?.role === 'owner' ? 'bg-[#F5F7FA]' : 'bg-[#F6F9F8]'
@@ -184,12 +185,10 @@ export function App() {
           isOffline={isOffline}
           onToggleOffline={() => setIsOffline((prev) => !prev)}
           user={currentUser}
+          subtitle={activeAddressArea}
           onLogout={handleLogout}
-          cartCount={cartItemCount}
-          onOpenCart={() => setIsCartOpen(true)}
         />
 
-        {/* Screen Router */}
         <div className="flex-1">
           {!currentUser ? (
             <AuthScreen
@@ -205,12 +204,17 @@ export function App() {
               pharmacies={syncedPharmacies}
               cart={cart}
               setCart={setCart}
-              isCartOpen={isCartOpen}
-              setIsCartOpen={setIsCartOpen}
               reminders={reminders}
               setReminders={setReminders}
               subscriptions={subscriptions}
               setSubscriptions={setSubscriptions}
+              orderHistory={orderHistory}
+              setOrderHistory={setOrderHistory}
+              reviews={reviews}
+              setReviews={setReviews}
+              addresses={addresses}
+              setAddresses={setAddresses}
+              onLogout={handleLogout}
               onShowToast={showToast}
             />
           ) : (
@@ -228,12 +232,11 @@ export function App() {
           )}
         </div>
 
-        {/* Accessible Toast Feedback */}
         {toast && (
           <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-32px)] max-w-[396px] bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl text-sm font-bold text-center border border-slate-700"
+            className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-32px)] max-w-[396px] bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl text-sm font-bold text-center border border-slate-700"
           >
             {toast}
           </div>

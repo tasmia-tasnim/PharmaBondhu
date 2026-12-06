@@ -72,10 +72,13 @@ export const UI_TEXT = {
 
   // Patient Navigation
   navHome: { en: 'Home', bn: 'হোম' },
-  navPharmacies: { en: 'Shops', bn: 'ফার্মেসি' },
+  navPharmacies: { en: 'Pharmacy', bn: 'ফার্মেসি' },
+  navSearch: { en: 'Search', bn: 'খুঁজুন' },
+  navCart: { en: 'Cart', bn: 'কার্ট' },
+  navAccount: { en: 'Account', bn: 'অ্যাকাউন্ট' },
   navReminders: { en: 'Reminders', bn: 'রিমাইন্ডার' },
-  navOffers: { en: 'Deals', bn: 'ডিসকাউন্ট' },
-  navSubs: { en: 'Monthly', bn: 'সাবস্ক্রিপশন' },
+  navOffers: { en: 'Discounts', bn: 'ডিসকাউন্ট' },
+  navSubs: { en: 'Subscriptions', bn: 'সাবস্ক্রিপশন' },
 
   // Patient Home
   greeting: { en: 'Assalamu Alaikum', bn: 'আসসালামু আলাইকুম' },

@@ -6,7 +6,6 @@ import {
   Store,
   Phone,
   Lock,
-  MapPin,
   FileBadge2,
   AlertCircle,
   CheckCircle2,
@@ -37,7 +36,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [area, setArea] = useState('');
   const [shopName, setShopName] = useState('');
   const [licenseNo, setLicenseNo] = useState('');
 
@@ -152,7 +150,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       name: name.trim(),
       phone: cleanPhone,
       password: cleanPass,
-      area: area.trim() || (lang === 'bn' ? 'ধানমন্ডি, ঢাকা' : 'Dhanmondi, Dhaka'),
+      area: 'Dhanmondi, Dhaka',
       ...(role === 'owner'
         ? {
             shopName: shopName.trim(),
@@ -372,22 +370,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   </div>
                 </>
               )}
-
-              <div>
-                <label className="block text-sm font-bold text-slate-800 mb-1.5">
-                  {t('areaLabel', lang)}
-                </label>
-                <div className="relative">
-                  <MapPin className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={area}
-                    onChange={(e) => setArea(e.target.value)}
-                    placeholder={t('areaPlaceholder', lang)}
-                    className="w-full min-h-[48px] pl-11 pr-4 rounded-xl border border-slate-300 bg-slate-50/50 text-base text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600"
-                  />
-                </div>
-              </div>
             </>
           )}
 

@@ -189,3 +189,32 @@ export interface RestockOrder {
   date: string;
   status: 'sent' | 'confirmed';
 }
+
+export interface PatientOrderHistory {
+  id: string;
+  pharmacyId: string;
+  pharmacyName: LocalizedText;
+  type: 'delivery' | 'reserve';
+  date: string;
+  itemsSummary: LocalizedText;
+  totalAmount: number;
+  status: 'delivered' | 'picked_up';
+}
+
+export interface PatientReview {
+  id: string;
+  pharmacyId: string;
+  pharmacyName: LocalizedText;
+  rating: number;
+  comment: string;
+  date: string;
+}
+
+export interface SavedAddress {
+  id: string;
+  label: LocalizedText;
+  addressLine: string;
+  area: string;
+  note?: string;
+  isDefault: boolean;
+}
