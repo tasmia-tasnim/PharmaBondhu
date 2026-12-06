@@ -4,7 +4,6 @@ import {
   Mic,
   Search,
   Home,
-  Store,
   Bell,
   Tag,
   CheckCircle2,
@@ -21,6 +20,7 @@ import {
   Keyboard,
   ShoppingBag,
   User,
+  X,
 } from 'lucide-react';
 import {
   ActiveDelivery,
@@ -56,8 +56,9 @@ import { PrescriptionScannerModal } from './PrescriptionScannerModal';
 import { VoiceSearchModal } from './VoiceSearchModal';
 import { SearchExperience } from './SearchExperience';
 import { AccountDashboard, AccountSection } from './AccountDashboard';
+import { OrderReviewModal } from './OrderReviewModal';
 
-type PatientTab = 'home' | 'pharmacy' | 'search' | 'cart' | 'account';
+type PatientTab = 'home' | 'search' | 'cart' | 'account';
 
 interface PatientAppProps {
   lang: Language;
@@ -101,13 +102,20 @@ export const PatientApp: React.FC<PatientAppProps> = ({
   const [activeTab, setActiveTab] = useState<PatientTab>('home');
   const [accountSection, setAccountSection] = useState<AccountSection>('menu');
 
-  // Search state shared cleanly between Pharmacy top search box & Search tab
+  // Search state
   const [searchQuery, setSearchQuery] = useState('');
   const [recentSearches, setRecentSearches] = useState<string[]>(INITIAL_RECENT_SEARCHES);
-  const [returnTabAfterSearch, setReturnTabAfterSearch] = useState<PatientTab>('pharmacy');
+  const [returnTabAfterSearch, setReturnTabAfterSearch] = useState<PatientTab>('home');
 
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isVoiceOpen, setIsVoiceOpen] = useState(false);
+
+  // Inline pharmacy shelf sheet (opened when tapping a pharmacy from Home or Search)
+  const [viewingPharmacyId, setViewingPharmacyId] = useState<string | null>(null);
+  const [highlightedDrugId, setHighlightedDrugId] = useState<string | null>(null);
+
+  // Post-receipt order review popup (like Foodpanda — only after receiving an order!)
+  const [reviewingOrder, setReviewingOrder] = useState<PatientOrderHistory | null>(null);
 
   // Pharmacies sorted near to far
   const sortedPharmacies = useMemo(
@@ -115,10 +123,9 @@ export const PatientApp: React.FC<PatientAppProps> = ({
     [pharmacies]
   );
 
-  const [selectedPharmacyId, setSelectedPharmacyId] = useState<string>(
-    sortedPharmacies[0]?.id ?? ''
-  );
-  const [highlightedDrugId, setHighlightedDrugId] = useState<string | null>(null);
+  const viewingPharmacy = viewingPharmacyId
+    ? sortedPharmacies.find((p) => p.id === viewingPharmacyId) ?? null
+    : null;
 
   // Cart checkout fulfillment mode
   const [fulfillment, setFulfillment] = useState<'delivery' | 'reserve'>('delivery');
@@ -150,9 +157,6 @@ export const PatientApp: React.FC<PatientAppProps> = ({
 
     return () => clearInterval(timer);
   }, [reservation, lang, onShowToast]);
-
-  const selectedPharmacy =
-    sortedPharmacies.find((p) => p.id === selectedPharmacyId) ?? sortedPharmacies[0];
 
   const defaultAddr = addresses.find((a) => a.isDefault) ?? addresses[0];
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -194,10 +198,9 @@ export const PatientApp: React.FC<PatientAppProps> = ({
   const commitSearchTerm = (term: string) => {
     const clean = term.trim();
     if (!clean) return;
-    setRecentSearches((prev) => [
-      clean,
-      ...prev.filter((item) => item.toLowerCase() !== clean.toLowerCase()),
-    ].slice(0, 8));
+    setRecentSearches((prev) =>
+      [clean, ...prev.filter((item) => item.toLowerCase() !== clean.toLowerCase())].slice(0, 8)
+    );
   };
 
   const openSearchFrom = (fromTab: PatientTab, initialQuery?: string) => {
@@ -224,10 +227,9 @@ export const PatientApp: React.FC<PatientAppProps> = ({
       });
       return base;
     });
-    onShowToast(
-      lang === 'bn' ? 'ওষুধ আপনার কার্টে যোগ হয়েছে!' : 'Added to your cart!'
-    );
+    onShowToast(lang === 'bn' ? 'ওষুধ আপনার কার্টে যোগ হয়েছে!' : 'Added to your cart!');
     if (openCartTab) {
+      setViewingPharmacyId(null);
       setActiveTab('cart');
     }
   };
@@ -313,45 +315,69 @@ export const PatientApp: React.FC<PatientAppProps> = ({
     );
   };
 
+  // Receiving an order immediately pops up the Rating Modal (like Foodpanda!)
   const handleCompleteDelivery = () => {
     if (!delivery) return;
-    setOrderHistory((prev) => [
-      {
-        id: delivery.id,
-        pharmacyId: delivery.items[0]?.pharmacyId ?? 'ph-bondhu',
-        pharmacyName: delivery.pharmacyName,
-        type: 'delivery',
-        date: 'Today',
-        itemsSummary: buildOrderSummary(delivery.items),
-        totalAmount: delivery.totalAmount,
-        status: 'delivered',
-      },
-      ...prev,
-    ]);
+    const completedOrder: PatientOrderHistory = {
+      id: delivery.id,
+      pharmacyId: delivery.items[0]?.pharmacyId ?? 'ph-bondhu',
+      pharmacyName: delivery.pharmacyName,
+      type: 'delivery',
+      date: 'Today',
+      itemsSummary: buildOrderSummary(delivery.items),
+      totalAmount: delivery.totalAmount,
+      status: 'delivered',
+      reviewed: false,
+    };
+    setOrderHistory((prev) => [completedOrder, ...prev]);
     setDelivery(null);
-    onShowToast(
-      lang === 'bn' ? 'ডেলিভারি সম্পন্ন হয়েছে! অর্ডার হিস্ট্রিতে সেভ হয়েছে।' : 'Delivery marked received!'
-    );
+    setReviewingOrder(completedOrder);
   };
 
   const handleCompletePickup = () => {
     if (!reservation) return;
-    setOrderHistory((prev) => [
-      {
-        id: reservation.pickupCode,
-        pharmacyId: reservation.pharmacyId,
-        pharmacyName: reservation.pharmacyName,
-        type: 'reserve',
-        date: 'Today',
-        itemsSummary: buildOrderSummary(reservation.items),
-        totalAmount: reservation.totalAmount,
-        status: 'picked_up',
-      },
-      ...prev,
-    ]);
+    const completedOrder: PatientOrderHistory = {
+      id: reservation.pickupCode,
+      pharmacyId: reservation.pharmacyId,
+      pharmacyName: reservation.pharmacyName,
+      type: 'reserve',
+      date: 'Today',
+      itemsSummary: buildOrderSummary(reservation.items),
+      totalAmount: reservation.totalAmount,
+      status: 'picked_up',
+      reviewed: false,
+    };
+    setOrderHistory((prev) => [completedOrder, ...prev]);
     setReservation(null);
+    setReviewingOrder(completedOrder);
+  };
+
+  const handleSubmitOrderReview = (
+    orderId: string,
+    pharmacyId: string,
+    rating: number,
+    comment: string
+  ) => {
+    const shop = sortedPharmacies.find((p) => p.id === pharmacyId);
+    if (shop) {
+      setReviews((prev) => [
+        {
+          id: `rev-${Date.now()}`,
+          pharmacyId,
+          pharmacyName: shop.name,
+          rating,
+          comment,
+          date: 'Today',
+        },
+        ...prev,
+      ]);
+    }
+    setOrderHistory((prev) =>
+      prev.map((ord) => (ord.id === orderId ? { ...ord, reviewed: true } : ord))
+    );
+    setReviewingOrder(null);
     onShowToast(
-      lang === 'bn' ? 'ধন্যবাদ! ওষুধ সংগ্রহ সম্পন্ন হয়েছে।' : 'Pickup complete! Saved to My Orders.'
+      lang === 'bn' ? 'ধন্যবাদ! আপনার রিভিউ সংরক্ষণ হয়েছে।' : 'Thanks! Your review has been saved.'
     );
   };
 
@@ -479,11 +505,11 @@ export const PatientApp: React.FC<PatientAppProps> = ({
   const switchToShopWithStock = (drugId: string) => {
     const altShop = sortedPharmacies.find(
       (p) =>
-        p.id !== selectedPharmacyId &&
+        p.id !== viewingPharmacyId &&
         p.inventory.some((inv) => inv.drugId === drugId && inv.inStock)
     );
     if (altShop) {
-      setSelectedPharmacyId(altShop.id);
+      setViewingPharmacyId(altShop.id);
       setHighlightedDrugId(drugId);
       onShowToast(
         lang === 'bn'
@@ -493,29 +519,8 @@ export const PatientApp: React.FC<PatientAppProps> = ({
     }
   };
 
-  const handleAddReview = (pharmacyId: string, rating: number, comment: string) => {
-    const shop = sortedPharmacies.find((p) => p.id === pharmacyId);
-    if (!shop) return;
-    setReviews((prev) => [
-      {
-        id: `rev-${Date.now()}`,
-        pharmacyId,
-        pharmacyName: shop.name,
-        rating,
-        comment,
-        date: 'Today',
-      },
-      ...prev,
-    ]);
-    onShowToast(
-      lang === 'bn' ? 'আপনার রিভিউ যুক্ত হয়েছে! ধন্যবাদ।' : 'Your review has been posted!'
-    );
-  };
-
   const handleSetDefaultAddress = (addrId: string) => {
-    setAddresses((prev) =>
-      prev.map((a) => ({ ...a, isDefault: a.id === addrId }))
-    );
+    setAddresses((prev) => prev.map((a) => ({ ...a, isDefault: a.id === addrId })));
     onShowToast(lang === 'bn' ? 'ডিফল্ট ঠিকানা পরিবর্তন হয়েছে।' : 'Default address updated.');
   };
 
@@ -557,8 +562,8 @@ export const PatientApp: React.FC<PatientAppProps> = ({
     <div className="flex flex-col min-h-[calc(100dvh-64px)] bg-[#F6F9F8]">
       {/* Scrollable Main Content */}
       <main className="flex-1 px-4 py-4 pb-28 space-y-4">
-        {/* PERSISTENT 20-MINUTE RESERVE COUNTDOWN BANNER (shown on Home & Pharmacy) */}
-        {reservation && (activeTab === 'home' || activeTab === 'pharmacy') && (
+        {/* PERSISTENT 20-MINUTE RESERVE COUNTDOWN BANNER */}
+        {reservation && activeTab === 'home' && (
           <section
             aria-label="Active pharmacy reservation"
             className={`rounded-2xl border-2 p-4 space-y-3 shadow-sm ${
@@ -842,24 +847,30 @@ export const PatientApp: React.FC<PatientAppProps> = ({
                 </h3>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('pharmacy')}
+                  onClick={() => openSearchFrom('home')}
                   className="text-sm font-bold text-teal-800"
                 >
-                  {lang === 'bn' ? 'সব দেখুন' : 'View all'}
+                  {lang === 'bn' ? 'খুঁজুন' : 'Search'}
                 </button>
               </div>
-              {sortedPharmacies.slice(0, 2).map((shop) => (
+              {sortedPharmacies.map((shop) => (
                 <button
                   key={shop.id}
                   type="button"
                   onClick={() => {
-                    setSelectedPharmacyId(shop.id);
-                    setActiveTab('pharmacy');
+                    setHighlightedDrugId(null);
+                    setViewingPharmacyId(shop.id);
                   }}
                   className="w-full p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-left flex items-center justify-between gap-2 hover:bg-teal-50/40 transition"
                 >
                   <div className="space-y-1">
-                    <VerifiedPharmacyBadge lang={lang} />
+                    {shop.verified ? (
+                      <VerifiedPharmacyBadge lang={lang} />
+                    ) : (
+                      <span className="inline-flex items-center rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-xs font-bold text-rose-900">
+                        {lang === 'bn' ? 'দাম যাচাই করুন' : 'Check MRP'}
+                      </span>
+                    )}
                     <p className="text-base font-bold text-slate-900">{tLoc(shop.name, lang)}</p>
                     <p className="text-xs text-slate-600">
                       {tLoc(shop.area, lang)} • {toBnDigits(shop.distanceKm, lang)}{' '}
@@ -875,222 +886,7 @@ export const PatientApp: React.FC<PatientAppProps> = ({
           </div>
         )}
 
-        {/* ================= TAB 2: PHARMACY (WITH TOP SEARCH BOX -> SCREENSHOT 2) ================= */}
-        {activeTab === 'pharmacy' && (
-          <div className="space-y-4">
-            {/* Search Box right at top of Pharmacy page (opens Screenshot 2 search view) */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => openSearchFrom('pharmacy')}
-                className="flex-1 min-h-[50px] px-4 rounded-full bg-white border border-slate-200/90 shadow-sm flex items-center gap-2.5 text-left text-slate-500 text-base hover:border-teal-600 transition"
-              >
-                <Search className="w-5 h-5 text-slate-500 shrink-0" />
-                <span className="truncate">
-                  {lang === 'bn'
-                    ? 'ওষুধ বা ফার্মেসি খুঁজুন (যেমন: নাপা, বন্ধু)...'
-                    : 'Search medicine or pharmacy...'}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsVoiceOpen(true)}
-                aria-label={t('voiceSearchBtn', lang)}
-                className="w-[50px] h-[50px] rounded-full bg-teal-50 border border-teal-200 text-teal-800 flex items-center justify-center shrink-0 active:scale-95 transition"
-              >
-                <Mic className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-0.5">
-              <h2 className="text-xl font-extrabold text-slate-900">
-                {lang === 'bn'
-                  ? 'কাছের ফার্মেসি (কাছ থেকে দূরে)'
-                  : 'Nearby Pharmacies (Nearest First)'}
-              </h2>
-              <p className="text-sm text-slate-600">
-                {lang === 'bn'
-                  ? 'প্রতিটি ওষুধের আসল MRP, মেয়াদ ও স্টক সরাসরি দেখুন।'
-                  : 'Official MRP, overpriced flags, expiry dates & stock upfront.'}
-              </p>
-            </div>
-
-            {/* Pharmacy Picker Chips (Ordered Near to Far) */}
-            <div className="flex gap-2.5 overflow-x-auto pb-1">
-              {sortedPharmacies.map((ph) => {
-                const isSelected = ph.id === selectedPharmacy.id;
-                return (
-                  <button
-                    key={ph.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedPharmacyId(ph.id);
-                      setHighlightedDrugId(null);
-                    }}
-                    className={`min-h-[68px] min-w-[205px] p-3 rounded-2xl border-2 text-left shrink-0 transition ${
-                      isSelected
-                        ? 'bg-teal-50 border-teal-700 shadow-sm'
-                        : 'bg-white border-slate-200'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1 mb-1">
-                      {ph.verified ? (
-                        <span className="text-[11px] font-bold text-teal-800 bg-teal-100 px-2 py-0.5 rounded-full">
-                          ✓ {lang === 'bn' ? 'যাচাইকৃত' : 'Verified'}
-                        </span>
-                      ) : (
-                        <span className="text-[11px] font-bold text-rose-800 bg-rose-100 px-2 py-0.5 rounded-full">
-                          ! {lang === 'bn' ? 'অযাচাইকৃত' : 'Unverified'}
-                        </span>
-                      )}
-                      <span className="text-xs font-semibold text-slate-600">
-                        {toBnDigits(ph.distanceKm, lang)} {lang === 'bn' ? 'কিমি' : 'km'}
-                      </span>
-                    </div>
-                    <p className="text-sm font-extrabold text-slate-900 truncate">
-                      {tLoc(ph.name, lang)}
-                    </p>
-                    <p className="text-xs text-slate-600 truncate">{tLoc(ph.area, lang)}</p>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Selected Pharmacy Header Card */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-lg font-extrabold text-slate-900">
-                    {tLoc(selectedPharmacy.name, lang)}
-                  </h3>
-                  <p className="text-sm text-slate-600 flex items-center gap-1">
-                    <MapPin className="w-4 h-4 text-teal-700" />
-                    {tLoc(selectedPharmacy.area, lang)} •{' '}
-                    {toBnDigits(selectedPharmacy.distanceKm, lang)}{' '}
-                    {lang === 'bn' ? 'কিমি' : 'km'}
-                  </p>
-                </div>
-                {selectedPharmacy.verified ? (
-                  <VerifiedPharmacyBadge lang={lang} />
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-1 text-xs font-bold text-rose-900">
-                    <AlertTriangle className="w-3.5 h-3.5" />
-                    {lang === 'bn' ? 'দাম যাচাই করে কিনুন' : 'Check MRP carefully'}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs font-semibold text-slate-600">
-                {tLoc(selectedPharmacy.openHours, lang)} •{' '}
-                {lang === 'bn'
-                  ? `ডেলিভারি ${toBnDigits(selectedPharmacy.etaMins, lang)} মিনিট বা ২০ মিনিট ফ্রি রিজার্ভ`
-                  : `${selectedPharmacy.etaMins} min delivery or free 20-min reserve`}
-              </p>
-            </div>
-
-            {/* Pharmacy Medicines with Trust Cues Visible Immediately */}
-            <div className="space-y-3">
-              {selectedPharmacy.inventory.map((inv) => {
-                const drug = DRUG_DATABASE.find((d) => d.id === inv.drugId);
-                if (!drug) return null;
-                const overDiff = inv.price > drug.mrp ? inv.price - drug.mrp : 0;
-                const expiryStatus = getExpiryStatus(inv.expiryDate);
-                const isHighlighted = highlightedDrugId === drug.id;
-
-                return (
-                  <div
-                    key={inv.drugId}
-                    className={`bg-white rounded-2xl border-2 p-4 space-y-3 shadow-sm ${
-                      isHighlighted
-                        ? 'border-teal-600 ring-2 ring-teal-200'
-                        : overDiff > 0
-                        ? 'border-rose-200'
-                        : 'border-slate-200'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h4 className="text-lg font-extrabold text-slate-900">
-                          {lang === 'bn' ? drug.brandBn : drug.brand}
-                        </h4>
-                        <p className="text-sm text-slate-600">{drug.generic}</p>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          {drug.company} • {tLoc(drug.unitLabel, lang)}
-                        </p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <p
-                          className={`text-xl font-black ${
-                            overDiff > 0 ? 'text-rose-700' : 'text-slate-900'
-                          }`}
-                        >
-                          {formatBDT(inv.price, lang)}
-                        </p>
-                        <p className="text-xs font-semibold text-slate-500">
-                          MRP: {formatBDT(drug.mrp, lang)}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {inv.inStock ? (
-                        <ExpiryBadge
-                          status={expiryStatus}
-                          expiryDate={inv.expiryDate}
-                          lang={lang}
-                        />
-                      ) : (
-                        <StockOutBadge lang={lang} />
-                      )}
-                      {overDiff > 0 && <OverpricedBadge lang={lang} diff={overDiff} />}
-                      {inv.inStock && overDiff === 0 && (
-                        <span className="inline-flex items-center rounded-full bg-teal-50 border border-teal-200 px-2.5 py-1 text-xs font-semibold text-teal-900">
-                          ✓ {t('fairPrice', lang)}
-                        </span>
-                      )}
-                    </div>
-
-                    {inv.inStock ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          addToCart([
-                            {
-                              drugId: drug.id,
-                              pharmacyId: selectedPharmacy.id,
-                              quantity: 1,
-                              unitPrice: inv.price,
-                              mrp: drug.mrp,
-                              expiryDate: inv.expiryDate,
-                            },
-                          ])
-                        }
-                        className="w-full min-h-[48px] rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-bold text-base flex items-center justify-center gap-2 active:scale-[0.99] transition"
-                      >
-                        <Plus className="w-5 h-5" />
-                        <span>{lang === 'bn' ? 'কার্টে যোগ করুন' : 'Add to Cart'}</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => switchToShopWithStock(drug.id)}
-                        className="w-full min-h-[48px] rounded-xl bg-amber-100 border border-amber-300 text-amber-950 font-bold text-sm flex items-center justify-center gap-2 hover:bg-amber-200/70 transition"
-                      >
-                        <ArrowRightLeft className="w-4 h-4" />
-                        <span>
-                          {lang === 'bn'
-                            ? 'যে ফার্মেসিতে স্টক আছে সেখানে যান'
-                            : 'Switch to Pharmacy With Stock'}
-                        </span>
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* ================= TAB 3: SEARCH (SCREENSHOT 2 LAYOUT) ================= */}
+        {/* ================= TAB 2: SEARCH ================= */}
         {activeTab === 'search' && (
           <SearchExperience
             lang={lang}
@@ -1102,9 +898,8 @@ export const PatientApp: React.FC<PatientAppProps> = ({
             pharmacies={sortedPharmacies}
             onOpenVoice={() => setIsVoiceOpen(true)}
             onSelectPharmacy={(phId, drugId) => {
-              setSelectedPharmacyId(phId);
               setHighlightedDrugId(drugId ?? null);
-              setActiveTab('pharmacy');
+              setViewingPharmacyId(phId);
             }}
             onAddToCart={(items) => addToCart(items)}
             onBack={() => setActiveTab(returnTabAfterSearch)}
@@ -1112,7 +907,7 @@ export const PatientApp: React.FC<PatientAppProps> = ({
           />
         )}
 
-        {/* ================= TAB 4: CART ================= */}
+        {/* ================= TAB 3: CART ================= */}
         {activeTab === 'cart' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
@@ -1357,7 +1152,7 @@ export const PatientApp: React.FC<PatientAppProps> = ({
           </div>
         )}
 
-        {/* ================= TAB 5: ACCOUNT DASHBOARD ================= */}
+        {/* ================= TAB 4: ACCOUNT DASHBOARD ================= */}
         {activeTab === 'account' && (
           <AccountDashboard
             lang={lang}
@@ -1375,7 +1170,7 @@ export const PatientApp: React.FC<PatientAppProps> = ({
             activeDelivery={delivery}
             orderHistory={orderHistory}
             reviews={reviews}
-            onAddReview={handleAddReview}
+            onRateOrder={(ord) => setReviewingOrder(ord)}
             addresses={addresses}
             onSetDefaultAddress={handleSetDefaultAddress}
             onAddAddress={handleAddAddress}
@@ -1386,15 +1181,14 @@ export const PatientApp: React.FC<PatientAppProps> = ({
         )}
       </main>
 
-      {/* FLOATING PILL BOTTOM NAVIGATION BAR (Modeled after Screenshot 1) */}
+      {/* FLOATING PILL BOTTOM NAVIGATION BAR (4 Tabs: Home, Search, Cart, Account) */}
       <nav
         aria-label="Patient navigation"
-        className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-20px)] max-w-[410px] z-30 bg-white/95 backdrop-blur-md rounded-full border border-slate-200/90 p-1.5 shadow-[0_8px_28px_rgba(15,23,42,0.14)]"
+        className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[404px] z-30 bg-white/95 backdrop-blur-md rounded-full border border-slate-200/90 p-1.5 shadow-[0_8px_28px_rgba(15,23,42,0.14)]"
       >
-        <div className="grid grid-cols-5 items-center gap-0.5">
+        <div className="grid grid-cols-4 items-center gap-1">
           {[
             { id: 'home' as PatientTab, icon: Home, label: t('navHome', lang) },
-            { id: 'pharmacy' as PatientTab, icon: Store, label: t('navPharmacies', lang) },
             { id: 'search' as PatientTab, icon: Search, label: t('navSearch', lang) },
             { id: 'cart' as PatientTab, icon: ShoppingBag, label: t('navCart', lang) },
             { id: 'account' as PatientTab, icon: User, label: t('navAccount', lang) },
@@ -1443,6 +1237,142 @@ export const PatientApp: React.FC<PatientAppProps> = ({
         </div>
       </nav>
 
+      {/* Inline Pharmacy Storefront Sheet (opened when tapping a shop from Home or Search) */}
+      {viewingPharmacy && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-slate-900/55 flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          <div className="bg-[#F6F9F8] w-full max-w-[430px] max-h-[90dvh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+            <div className="bg-white border-b border-slate-200 px-4 py-3.5 flex items-start justify-between gap-2 shrink-0">
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {viewingPharmacy.verified ? (
+                    <VerifiedPharmacyBadge lang={lang} />
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-xs font-bold text-rose-900">
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      {lang === 'bn' ? 'দাম যাচাই করে কিনুন' : 'Check MRP carefully'}
+                    </span>
+                  )}
+                  <span className="text-xs font-bold text-teal-900 bg-teal-50 px-2 py-0.5 rounded-full">
+                    {toBnDigits(viewingPharmacy.distanceKm, lang)} {lang === 'bn' ? 'কিমি' : 'km'}
+                  </span>
+                </div>
+                <h2 className="text-lg font-extrabold text-slate-900 truncate">
+                  {tLoc(viewingPharmacy.name, lang)}
+                </h2>
+                <p className="text-xs text-slate-600 truncate">
+                  {tLoc(viewingPharmacy.area, lang)} • {tLoc(viewingPharmacy.openHours, lang)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingPharmacyId(null)}
+                aria-label="Close"
+                className="w-11 h-11 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 overflow-y-auto app-scroll space-y-3 flex-1">
+              {viewingPharmacy.inventory.map((inv) => {
+                const drug = DRUG_DATABASE.find((d) => d.id === inv.drugId);
+                if (!drug) return null;
+                const overDiff = inv.price > drug.mrp ? inv.price - drug.mrp : 0;
+                const expiryStatus = getExpiryStatus(inv.expiryDate);
+                const isHighlighted = highlightedDrugId === drug.id;
+
+                return (
+                  <div
+                    key={inv.drugId}
+                    className={`bg-white rounded-2xl border-2 p-3.5 space-y-2.5 shadow-sm ${
+                      isHighlighted
+                        ? 'border-teal-600 ring-2 ring-teal-200'
+                        : overDiff > 0
+                        ? 'border-rose-200'
+                        : 'border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h4 className="text-base font-extrabold text-slate-900">
+                          {lang === 'bn' ? drug.brandBn : drug.brand}
+                        </h4>
+                        <p className="text-xs text-slate-600">{drug.generic}</p>
+                        <p className="text-xs text-slate-500">{drug.company}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p
+                          className={`text-lg font-black ${
+                            overDiff > 0 ? 'text-rose-700' : 'text-slate-900'
+                          }`}
+                        >
+                          {formatBDT(inv.price, lang)}
+                        </p>
+                        <p className="text-[11px] font-semibold text-slate-500">
+                          MRP: {formatBDT(drug.mrp, lang)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {inv.inStock ? (
+                        <ExpiryBadge
+                          status={expiryStatus}
+                          expiryDate={inv.expiryDate}
+                          lang={lang}
+                        />
+                      ) : (
+                        <StockOutBadge lang={lang} />
+                      )}
+                      {overDiff > 0 && <OverpricedBadge lang={lang} diff={overDiff} />}
+                    </div>
+
+                    {inv.inStock ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          addToCart([
+                            {
+                              drugId: drug.id,
+                              pharmacyId: viewingPharmacy.id,
+                              quantity: 1,
+                              unitPrice: inv.price,
+                              mrp: drug.mrp,
+                              expiryDate: inv.expiryDate,
+                            },
+                          ])
+                        }
+                        className="w-full min-h-[46px] rounded-xl bg-[#0F766E] hover:bg-[#115E59] text-white font-bold text-sm flex items-center justify-center gap-1.5"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>{lang === 'bn' ? 'কার্টে যোগ করুন' : 'Add to Cart'}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => switchToShopWithStock(drug.id)}
+                        className="w-full min-h-[46px] rounded-xl bg-amber-100 border border-amber-300 text-amber-950 font-bold text-xs flex items-center justify-center gap-1.5"
+                      >
+                        <ArrowRightLeft className="w-4 h-4" />
+                        <span>
+                          {lang === 'bn'
+                            ? 'যে ফার্মেসিতে স্টক আছে সেখানে যান'
+                            : 'Switch to Pharmacy With Stock'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modals */}
       {isScannerOpen && (
         <PrescriptionScannerModal
@@ -1458,7 +1388,23 @@ export const PatientApp: React.FC<PatientAppProps> = ({
         <VoiceSearchModal
           lang={lang}
           onClose={() => setIsVoiceOpen(false)}
-          onSelectQuery={(q) => openSearchFrom(activeTab === 'search' ? 'pharmacy' : activeTab, q)}
+          onSelectQuery={(q) => openSearchFrom(activeTab === 'search' ? 'home' : activeTab, q)}
+        />
+      )}
+
+      {reviewingOrder && (
+        <OrderReviewModal
+          lang={lang}
+          order={reviewingOrder}
+          onSubmit={handleSubmitOrderReview}
+          onSkip={() => {
+            setReviewingOrder(null);
+            onShowToast(
+              lang === 'bn'
+                ? 'অর্ডার সম্পন্ন হয়েছে! চাইলে পরে অর্ডার তালিকা থেকে রিভিউ দিতে পারবেন।'
+                : 'Order completed! You can still rate it later from My Orders.'
+            );
+          }}
         />
       )}
     </div>

@@ -814,6 +814,7 @@ export const INITIAL_PATIENT_ORDERS: PatientOrderHistory[] = [
     itemsSummary: { en: 'Sergel 20 (x2), Napa Extra (x1)', bn: 'সার্জেল ২০ (২টি), নাপা এক্সট্রা (১টি)' },
     totalAmount: 195,
     status: 'delivered',
+    reviewed: true,
   },
   {
     id: 'PB-8810',
@@ -824,6 +825,7 @@ export const INITIAL_PATIENT_ORDERS: PatientOrderHistory[] = [
     itemsSummary: { en: 'Zimax 500 (x1), SMC ORSaline-N (x1)', bn: 'জিম্যাক্স ৫০০ (১টি), ওরস্যালাইন-এন (১টি)' },
     totalAmount: 270,
     status: 'picked_up',
+    reviewed: true,
   },
 ];
 

@@ -79,7 +79,7 @@ interface AccountDashboardProps {
   activeDelivery: ActiveDelivery | null;
   orderHistory: PatientOrderHistory[];
   reviews: PatientReview[];
-  onAddReview: (pharmacyId: string, rating: number, comment: string) => void;
+  onRateOrder: (order: PatientOrderHistory) => void;
   addresses: SavedAddress[];
   onSetDefaultAddress: (addrId: string) => void;
   onAddAddress: (label: string, addressLine: string, area: string, note: string) => void;
@@ -104,7 +104,7 @@ export const AccountDashboard: React.FC<AccountDashboardProps> = ({
   activeDelivery,
   orderHistory,
   reviews,
-  onAddReview,
+  onRateOrder,
   addresses,
   onSetDefaultAddress,
   onAddAddress,
@@ -112,11 +112,6 @@ export const AccountDashboard: React.FC<AccountDashboardProps> = ({
   onAddToCart,
   onLogout,
 }) => {
-  // Review form state
-  const [revPharmacyId, setRevPharmacyId] = useState(pharmacies[0]?.id ?? '');
-  const [revRating, setRevRating] = useState(5);
-  const [revComment, setRevComment] = useState('');
-
   // Address form state
   const [showAddAddress, setShowAddAddress] = useState(false);
   const [addrLabel, setAddrLabel] = useState('');
@@ -130,14 +125,6 @@ export const AccountDashboard: React.FC<AccountDashboardProps> = ({
     0
   );
   const activeOrdersCount = (activeDelivery ? 1 : 0) + (activeReservation ? 1 : 0);
-
-  const handleSubmitReview = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!revComment.trim()) return;
-    onAddReview(revPharmacyId, revRating, revComment.trim());
-    setRevComment('');
-    setRevRating(5);
-  };
 
   const handleSubmitAddress = (e: React.FormEvent) => {
     e.preventDefault();
@@ -230,8 +217,8 @@ export const AccountDashboard: React.FC<AccountDashboardProps> = ({
         title: lang === 'bn' ? 'আমার রিভিউ' : 'My Reviews',
         subtitle:
           lang === 'bn'
-            ? 'ফার্মেসি রেটিং ও মতামত দেখুন বা লিখুন'
-            : 'Rate verified pharmacies & view your reviews',
+            ? 'আপনার দেওয়া পূর্ববর্তী রিভিউসমূহ দেখুন'
+            : 'View past reviews you gave on received orders',
         badge: `${toBnDigits(reviews.length, lang)}`,
         badgeClass: 'bg-amber-100 text-amber-900',
       },
@@ -634,6 +621,16 @@ export const AccountDashboard: React.FC<AccountDashboardProps> = ({
                   <p className="text-xs text-slate-500">{ord.date}</p>
                 </div>
               </div>
+              {!ord.reviewed && (
+                <button
+                  type="button"
+                  onClick={() => onRateOrder(ord)}
+                  className="w-full min-h-[42px] rounded-xl bg-amber-50 border border-amber-300 text-amber-950 font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-amber-100 transition"
+                >
+                  <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
+                  <span>{lang === 'bn' ? 'এই অর্ডারে রিভিউ দিন' : 'Rate this received order'}</span>
+                </button>
+              )}
             </div>
           ))}
         </div>
@@ -641,7 +638,7 @@ export const AccountDashboard: React.FC<AccountDashboardProps> = ({
     );
   }
 
-  // ================= SUB-VIEW 4: MY REVIEWS =================
+  // ================= SUB-VIEW 4: MY REVIEWS (PAST REVIEWS ONLY) =================
   if (section === 'reviews') {
     return (
       <div className="space-y-4">
@@ -649,104 +646,45 @@ export const AccountDashboard: React.FC<AccountDashboardProps> = ({
           title={lang === 'bn' ? 'আমার রিভিউ' : 'My Reviews'}
           subtitle={
             lang === 'bn'
-              ? 'সঠিক দাম ও সেবার অভিজ্ঞতা শেয়ার করুন'
-              : 'Share your pharmacy experience to help other patients'
+              ? 'অর্ডার পাওয়ার পর আপনার দেওয়া রিভিউসমূহ'
+              : 'Past reviews you submitted after receiving orders'
           }
         />
 
-        {/* Write a Review Card */}
-        <form
-          onSubmit={handleSubmitReview}
-          className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm"
-        >
-          <h3 className="text-base font-extrabold text-slate-900">
-            {lang === 'bn' ? 'নতুন রিভিউ লিখুন' : 'Write a Pharmacy Review'}
-          </h3>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              {lang === 'bn' ? 'ফার্মেসি নির্বাচন করুন' : 'Select Pharmacy'}
-            </label>
-            <select
-              value={revPharmacyId}
-              onChange={(e) => setRevPharmacyId(e.target.value)}
-              className="w-full min-h-[46px] px-3 rounded-xl border border-slate-300 bg-slate-50 text-sm font-bold text-slate-900"
-            >
-              {pharmacies.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {tLoc(p.name, lang)}
-                </option>
-              ))}
-            </select>
+        {reviews.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2 shadow-sm">
+            <Star className="w-8 h-8 text-slate-300 mx-auto" />
+            <p className="text-base font-extrabold text-slate-900">
+              {lang === 'bn' ? 'এখনো কোনো রিভিউ দেওয়া হয়নি' : 'No reviews yet'}
+            </p>
+            <p className="text-sm text-slate-600">
+              {lang === 'bn'
+                ? 'অর্ডার হাতে পাওয়ার পর আপনি রিভিউ দিতে পারবেন।'
+                : 'You can leave a review right after receiving an order.'}
+            </p>
           </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              {lang === 'bn' ? 'রেটিং দিন' : 'Your Rating'}
-            </label>
-            <div className="flex items-center gap-2">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  key={star}
-                  type="button"
-                  onClick={() => setRevRating(star)}
-                  aria-label={`${star} stars`}
-                  className="w-11 h-11 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center active:scale-95 transition"
-                >
-                  <Star
-                    className={`w-6 h-6 ${
-                      star <= revRating
-                        ? 'fill-amber-400 text-amber-500'
-                        : 'text-slate-300'
-                    }`}
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <textarea
-            rows={2}
-            value={revComment}
-            onChange={(e) => setRevComment(e.target.value)}
-            placeholder={
-              lang === 'bn'
-                ? 'দাম, ব্যবহার বা ডেলিভারি কেমন ছিল লিখুন...'
-                : 'Share about MRP accuracy, expiry check, or service...'
-            }
-            className="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"
-          />
-
-          <button
-            type="submit"
-            disabled={!revComment.trim()}
-            className="w-full min-h-[48px] rounded-xl bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-50 text-white font-bold text-sm"
-          >
-            {lang === 'bn' ? 'রিভিউ জমা দিন' : 'Submit Review'}
-          </button>
-        </form>
-
-        {/* Existing Reviews */}
-        <div className="space-y-3">
-          {reviews.map((rev) => (
-            <div
-              key={rev.id}
-              className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2 shadow-sm"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h4 className="text-base font-extrabold text-slate-900">
-                  {tLoc(rev.pharmacyName, lang)}
-                </h4>
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-extrabold text-amber-900">
-                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
-                  {toBnDigits(rev.rating, lang)}/5
-                </span>
+        ) : (
+          <div className="space-y-3">
+            {reviews.map((rev) => (
+              <div
+                key={rev.id}
+                className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2 shadow-sm"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-base font-extrabold text-slate-900">
+                    {tLoc(rev.pharmacyName, lang)}
+                  </h4>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-extrabold text-amber-900">
+                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                    {toBnDigits(rev.rating, lang)}/5
+                  </span>
+                </div>
+                <p className="text-sm text-slate-700 leading-relaxed">{rev.comment}</p>
+                <p className="text-xs text-slate-400 font-medium">{rev.date}</p>
               </div>
-              <p className="text-sm text-slate-700 leading-relaxed">{rev.comment}</p>
-              <p className="text-xs text-slate-400 font-medium">{rev.date}</p>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     );
   }

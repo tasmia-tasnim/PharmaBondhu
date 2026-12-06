@@ -199,6 +199,7 @@ export interface PatientOrderHistory {
   itemsSummary: LocalizedText;
   totalAmount: number;
   status: 'delivered' | 'picked_up';
+  reviewed?: boolean;
 }
 
 export interface PatientReview {
